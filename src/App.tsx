@@ -50,7 +50,7 @@ function BrandMark({ size = 32 }: { size?: number }) {
         </defs>
       </svg>
       <img
-        src="/assets/aistudio/logo_850b0020.PNG"
+        src={`${import.meta.env.BASE_URL}assets/aistudio/logo_850b0020.PNG`}
         alt="SKY RIFT Logo"
         referrerPolicy="no-referrer"
         style={{ filter: 'url(#sky-rift-alpha)' }}
