@@ -15,16 +15,16 @@
   </head>
   <body class="bg-black text-white antialiased selection:bg-white/20 selection:text-white">
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="./src/main.tsx"></script>
     <script>
+      // Автоматический редирект на готовую собранную версию в ./docs/ при открытии несобранного корня репозитория на GitHub Pages или статическом хостинге
       window.addEventListener('load', function () {
-        if (/github\.io$/i.test(window.location.hostname) && !/\/docs(\/|$)/.test(window.location.pathname)) {
-          setTimeout(function () {
-            var root = document.getElementById('root');
-            if (root && root.children.length === 0) {
-              window.location.replace('./docs/index.html');
-            }
-          }, 800);
+        var hasViteDev = !!document.querySelector('script[src*="@vite/client"]');
+        var hasRawSrcEntry = !!document.querySelector('script[src*="src/main.tsx"]');
+        if (!hasViteDev && hasRawSrcEntry && !/\/docs(\/|$)/.test(window.location.pathname)) {
+          var path = window.location.pathname;
+          var base = path.endsWith('/') ? path : path.replace(/\/[^/]*$/, '/');
+          window.location.replace(base + 'docs/');
         }
       });
     </script>
