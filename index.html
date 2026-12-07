@@ -15,15 +15,13 @@
   </head>
   <body class="bg-black text-white antialiased selection:bg-white/20 selection:text-white">
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="./src/main.tsx"></script>
     <script id="static-root-redirect">
-      // Автоматический редирект на готовую сборку в ./docs/ только при открытии несобранного корня репозитория на статическом хостинге (GitHub Pages / file://)
+      // Автоматический редирект на готовую сборку в ./docs/ при открытии несобранного корня репозитория без Vite-сервера (GitHub Pages из корня)
       (function () {
-        var hasRawSrcEntry = !!document.querySelector('script[src="/src/main.tsx"]');
-        var isStaticHost =
-          window.location.protocol === 'file:' ||
-          /github\.io$/i.test(window.location.hostname);
-        if (hasRawSrcEntry && isStaticHost && !/\/docs(\/|$)/.test(window.location.pathname)) {
+        var hasViteServer = !!document.querySelector('script[src*="@vite/client"]');
+        var hasRawSrcEntry = !!document.querySelector('script[src*="src/main.tsx"]');
+        if (!hasViteServer && hasRawSrcEntry && !/\/docs(\/|$)/.test(window.location.pathname)) {
           window.location.replace('./docs/');
         }
       })();
