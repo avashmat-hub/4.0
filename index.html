@@ -16,5 +16,17 @@
   <body class="bg-black text-white antialiased selection:bg-white/20 selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      window.addEventListener('load', function () {
+        if (/github\.io$/i.test(window.location.hostname) && !/\/docs(\/|$)/.test(window.location.pathname)) {
+          setTimeout(function () {
+            var root = document.getElementById('root');
+            if (root && root.children.length === 0) {
+              window.location.replace('./docs/index.html');
+            }
+          }, 800);
+        }
+      });
+    </script>
   </body>
 </html>
