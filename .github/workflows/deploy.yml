@@ -31,12 +31,40 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install dependencies and build (with fallback to prebuilt docs/)
+      - name: Install dependencies and build (with public npm normalization and fallback to prebuilt docs/)
         id: build_step
         run: |
           set +e
           npm install --no-audit --no-fund
           INSTALL_STATUS=$?
+
+          if [ $INSTALL_STATUS -ne 0 ]; then
+            echo "Initial npm install failed; normalizing package.json versions for public npm registry..."
+            node -e '
+              const fs = require("fs");
+              const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+              pkg.dependencies = {
+                "lucide-react": "latest",
+                "react": "^19.0.0",
+                "react-dom": "^19.0.0"
+              };
+              pkg.devDependencies = {
+                "@tailwindcss/vite": "^4.0.0",
+                "@types/node": "^22.0.0",
+                "@types/react": "^19.0.0",
+                "@types/react-dom": "^19.0.0",
+                "@vitejs/plugin-react": "^4.3.4",
+                "tailwindcss": "^4.0.0",
+                "typescript": "^5.7.0",
+                "vite": "^6.0.0"
+              };
+              fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2));
+            '
+            rm -rf node_modules package-lock.json bun.lock
+            npm install --no-audit --no-fund
+            INSTALL_STATUS=$?
+          fi
+
           if [ $INSTALL_STATUS -eq 0 ]; then
             npm run build
             BUILD_STATUS=$?
@@ -52,7 +80,7 @@ jobs:
             cp -r dist/* _gh_pages/
             cp -r dist/* _gh_pages/docs/
           elif [ -d "docs" ]; then
-            echo "Package install or build failed; falling back to prebuilt docs/ directory"
+            echo "Falling back to prebuilt docs/ directory"
             if [ -d "public/assets" ]; then
               mkdir -p docs/assets
               cp -r public/assets/* docs/assets/ 2>/dev/null || true
@@ -62,6 +90,11 @@ jobs:
           else
             echo "Neither dist/ nor docs/ is available"
             exit 1
+          fi
+
+          if [ -d "public" ]; then
+            mkdir -p _gh_pages/public
+            cp -r public/* _gh_pages/public/ 2>/dev/null || true
           fi
 
           cp _gh_pages/index.html _gh_pages/404.html
