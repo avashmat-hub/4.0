@@ -16,21 +16,17 @@
   <body class="bg-black text-white antialiased selection:bg-white/20 selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <script>
-      // Автоматический редирект на готовую сборку в ./docs/ при открытии статического корня репозитория (например, GitHub Pages из корня без сборки)
-      window.addEventListener('DOMContentLoaded', function () {
-        setTimeout(function () {
-          var root = document.getElementById('root');
-          var isStaticRoot =
-            root &&
-            root.children.length === 0 &&
-            !window.__vite_plugin_react_preamble_installed__ &&
-            !/\/docs(\/|$)/.test(window.location.pathname);
-          if (isStaticRoot) {
-            window.location.replace('./docs/');
-          }
-        }, 450);
-      });
+    <script id="static-root-redirect">
+      // Автоматический редирект на готовую сборку в ./docs/ только при открытии несобранного корня репозитория на статическом хостинге (GitHub Pages / file://)
+      (function () {
+        var hasRawSrcEntry = !!document.querySelector('script[src="/src/main.tsx"]');
+        var isStaticHost =
+          window.location.protocol === 'file:' ||
+          /github\.io$/i.test(window.location.hostname);
+        if (hasRawSrcEntry && isStaticHost && !/\/docs(\/|$)/.test(window.location.pathname)) {
+          window.location.replace('./docs/');
+        }
+      })();
     </script>
   </body>
 </html>

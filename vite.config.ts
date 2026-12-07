@@ -24,6 +24,14 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          const distIndex = path.resolve(distDir, 'index.html');
+          if (fs.existsSync(distIndex)) {
+            const html = fs.readFileSync(distIndex, 'utf8').replace(
+              /<script id="static-root-redirect">[\s\S]*?<\/script>\s*/g,
+              ''
+            );
+            fs.writeFileSync(distIndex, html, 'utf8');
+          }
           const docsDir = path.resolve(__dirname, 'docs');
           if (fs.existsSync(distDir)) {
             fs.rmSync(docsDir, {recursive: true, force: true});
