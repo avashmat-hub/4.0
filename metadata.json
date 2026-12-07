@@ -1,0 +1,6 @@
+{
+  "name": "Долголетие — Longevity Mountain Oasis Мезмай 750 м",
+  "description": "Первый в мире автономный научно-климатический оазис активного долголетия в горах Западного Кавказа (Мезмай, 750 м). Междисциплинарный кластер «Голубая зона 2.0» и ЗПК «Долголетие».",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
