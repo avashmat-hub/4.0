@@ -50,6 +50,9 @@ jobs:
             echo "publish_dir=dist" >> $GITHUB_OUTPUT
           elif [ -d "docs" ]; then
             echo "Package install or build failed; falling back to prebuilt docs/ directory"
+            if [ -d "public/assets" ]; then
+              cp -r public/assets/* docs/assets/ 2>/dev/null || true
+            fi
             touch docs/.nojekyll
             echo "publish_dir=docs" >> $GITHUB_OUTPUT
           else

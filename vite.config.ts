@@ -24,18 +24,24 @@ export default defineConfig(({command}) => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
-          const distIndex = path.resolve(distDir, 'index.html');
-          if (fs.existsSync(distIndex)) {
-            const html = fs.readFileSync(distIndex, 'utf8').replace(
-              /<script id="static-root-redirect">[\s\S]*?<\/script>\s*/g,
-              ''
-            );
-            fs.writeFileSync(distIndex, html, 'utf8');
-          }
           const docsDir = path.resolve(__dirname, 'docs');
           if (fs.existsSync(distDir)) {
             fs.rmSync(docsDir, {recursive: true, force: true});
-            fs.cpSync(distDir, docsDir, {recursive: true, force: true});
+            fs.mkdirSync(path.resolve(docsDir, 'assets'), {recursive: true});
+            fs.cpSync(path.resolve(distDir, 'index.html'), path.resolve(docsDir, 'index.html'));
+            const distAssetsDir = path.resolve(distDir, 'assets');
+            if (fs.existsSync(distAssetsDir)) {
+              for (const entry of fs.readdirSync(distAssetsDir)) {
+                const fullPath = path.resolve(distAssetsDir, entry);
+                if (fs.statSync(fullPath).isFile()) {
+                  let content = fs.readFileSync(fullPath, 'utf8');
+                  if (entry.endsWith('.js')) {
+                    content = content.replace(/assets\/aistudio\//g, '../public/assets/aistudio/');
+                  }
+                  fs.writeFileSync(path.resolve(docsDir, 'assets', entry), content, 'utf8');
+                }
+              }
+            }
             fs.writeFileSync(path.resolve(docsDir, '.nojekyll'), '');
           }
         },
