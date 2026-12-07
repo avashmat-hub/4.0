@@ -17,16 +17,32 @@
     <div id="root"></div>
     <script type="module" src="./src/main.tsx"></script>
     <script>
-      // Автоматический редирект на готовую собранную версию в ./docs/ при открытии несобранного корня репозитория на GitHub Pages или статическом хостинге
-      window.addEventListener('load', function () {
+      // Мгновенный редирект на готовую собранную версию в ./docs/ при открытии несобранного корня репозитория на GitHub Pages или статическом хостинге
+      (function () {
         var hasViteDev = !!document.querySelector('script[src*="@vite/client"]');
         var hasRawSrcEntry = !!document.querySelector('script[src*="src/main.tsx"]');
-        if (!hasViteDev && hasRawSrcEntry && !/\/docs(\/|$)/.test(window.location.pathname)) {
+        var isDevHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || window.location.hostname.endsWith('.run.app');
+        if (!hasViteDev && hasRawSrcEntry && !isDevHost && !/\/docs(\/|$)/.test(window.location.pathname)) {
           var path = window.location.pathname;
           var base = path.endsWith('/') ? path : path.replace(/\/[^/]*$/, '/');
           window.location.replace(base + 'docs/');
+          return;
         }
-      });
+        window.addEventListener('load', function () {
+          var viteActive = !!document.querySelector('script[src*="@vite/client"]');
+          var rawEntry = !!document.querySelector('script[src*="src/main.tsx"]');
+          if (!viteActive && rawEntry && !/\/docs(\/|$)/.test(window.location.pathname)) {
+            setTimeout(function () {
+              var root = document.getElementById('root');
+              if (root && root.children.length === 0) {
+                var p = window.location.pathname;
+                var b = p.endsWith('/') ? p : p.replace(/\/[^/]*$/, '/');
+                window.location.replace(b + 'docs/');
+              }
+            }, 350);
+          }
+        });
+      })();
     </script>
   </body>
 </html>

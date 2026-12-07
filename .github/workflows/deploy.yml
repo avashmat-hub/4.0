@@ -44,21 +44,29 @@ jobs:
             BUILD_STATUS=1
           fi
 
+          rm -rf _gh_pages
+          mkdir -p _gh_pages/docs
+
           if [ $BUILD_STATUS -eq 0 ] && [ -d "dist" ]; then
-            echo "Build succeeded, publishing from dist/"
-            touch dist/.nojekyll
-            echo "publish_dir=dist" >> $GITHUB_OUTPUT
+            echo "Build succeeded, staging dist/ at both root and /docs/"
+            cp -r dist/* _gh_pages/
+            cp -r dist/* _gh_pages/docs/
           elif [ -d "docs" ]; then
             echo "Package install or build failed; falling back to prebuilt docs/ directory"
             if [ -d "public/assets" ]; then
+              mkdir -p docs/assets
               cp -r public/assets/* docs/assets/ 2>/dev/null || true
             fi
-            touch docs/.nojekyll
-            echo "publish_dir=docs" >> $GITHUB_OUTPUT
+            cp -r docs/* _gh_pages/
+            cp -r docs/* _gh_pages/docs/
           else
             echo "Neither dist/ nor docs/ is available"
             exit 1
           fi
+
+          cp _gh_pages/index.html _gh_pages/404.html
+          touch _gh_pages/.nojekyll
+          echo "publish_dir=_gh_pages" >> $GITHUB_OUTPUT
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
