@@ -26,8 +26,21 @@ export default defineConfig(({command}) => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
-          const publicAssets = path.resolve(__dirname, 'public/assets');
           const docsAssets = path.resolve(__dirname, 'docs/assets');
+          fs.mkdirSync(docsAssets, {recursive: true});
+          const builtAssetsDir = path.resolve(distDir, 'assets');
+          if (fs.existsSync(builtAssetsDir)) {
+            const files = fs.readdirSync(builtAssetsDir);
+            for (const f of files) {
+              const fullPath = path.resolve(builtAssetsDir, f);
+              if (f.startsWith('index-') && f.endsWith('.js')) {
+                fs.copyFileSync(fullPath, path.resolve(docsAssets, 'index.js'));
+              } else if (f.startsWith('index-') && f.endsWith('.css')) {
+                fs.copyFileSync(fullPath, path.resolve(docsAssets, 'index.css'));
+              }
+            }
+          }
+          const publicAssets = path.resolve(__dirname, 'public/assets');
           if (fs.existsSync(publicAssets) && fs.existsSync(docsAssets)) {
             fs.cpSync(publicAssets, docsAssets, {recursive: true, force: true});
           }

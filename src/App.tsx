@@ -70,59 +70,141 @@ export default function App() {
   // 4-second Opening Intro Block (Splash + Intro Film)
   const [introPhase, setIntroPhase] = useState<'splash' | 'film' | 'closing' | 'gone'>('splash');
   const [splashProgress, setSplashProgress] = useState(0);
+  const [introRunId, setIntroRunId] = useState(0);
   const introVideoRef = useRef<HTMLVideoElement | null>(null);
+  const filmStartedRef = useRef(false);
 
   useEffect(() => {
-    const start = performance.now();
-    const splashDuration = 1000; // 1.0s splash bar fill
-    const totalDuration = 4000;  // 4.0s total opening block duration
+    filmStartedRef.current = false;
+    setIntroPhase('splash');
+    setSplashProgress(0);
 
-    const kickVideo = () => {
+    const start = performance.now();
+    const minSplashMs = 650;
+    const maxSplashWaitMs = 1800;
+    const filmVisibleMs = 3350; // ~0.65s splash + ~3.35s visible 2x film = 4.0s opening animation
+    const fadeOutMs = 420;
+
+    let toClosingTimer: number | undefined;
+    let toGoneTimer: number | undefined;
+    let backstopSplashTimer: number | undefined;
+
+    const kickVideo = (resetTime = false) => {
       const vid = introVideoRef.current;
-      if (vid) {
-        vid.muted = true;
-        vid.defaultMuted = true;
-        vid.playsInline = true;
-        vid.playbackRate = 2.0;
-        vid.play().catch(() => {});
+      if (!vid) return;
+      vid.muted = true;
+      vid.defaultMuted = true;
+      vid.playsInline = true;
+      vid.setAttribute('muted', '');
+      vid.setAttribute('playsinline', '');
+      vid.setAttribute('webkit-playsinline', '');
+      if (resetTime && vid.currentTime > 0.08) {
+        try {
+          vid.currentTime = 0;
+        } catch {
+          // ignore seek errors before metadata
+        }
+      }
+      vid.playbackRate = 1.75;
+      vid.play().catch(() => {});
+    };
+
+    const enterFilmPhase = () => {
+      if (filmStartedRef.current) return;
+      filmStartedRef.current = true;
+      setSplashProgress(1);
+      setIntroPhase('film');
+      kickVideo(true);
+
+      toClosingTimer = window.setTimeout(() => {
+        setIntroPhase((prev) => (prev !== 'gone' ? 'closing' : prev));
+      }, filmVisibleMs - fadeOutMs);
+
+      toGoneTimer = window.setTimeout(() => {
+        setIntroPhase('gone');
+      }, filmVisibleMs);
+    };
+
+    const checkReadyToTransition = () => {
+      if (filmStartedRef.current) return;
+      const elapsed = performance.now() - start;
+      const vid = introVideoRef.current;
+      const videoReady = !!vid && vid.readyState >= 2;
+      if (videoReady && elapsed >= minSplashMs) {
+        enterFilmPhase();
+      } else if (videoReady) {
+        window.setTimeout(enterFilmPhase, Math.max(0, minSplashMs - elapsed));
       }
     };
-    kickVideo();
+
+    kickVideo(false);
 
     const progressTimer = window.setInterval(() => {
+      if (filmStartedRef.current) {
+        window.clearInterval(progressTimer);
+        return;
+      }
       const elapsed = performance.now() - start;
-      const p = Math.min(1, elapsed / (splashDuration * 0.85));
+      const vid = introVideoRef.current;
+      const videoReady = !!vid && vid.readyState >= 2;
+      const targetCap = videoReady ? 1 : 0.88;
+      const p = Math.min(targetCap, elapsed / minSplashMs);
       setSplashProgress(p);
-      if (p >= 1) window.clearInterval(progressTimer);
-    }, 40);
+      if (videoReady && elapsed >= minSplashMs) {
+        window.clearInterval(progressTimer);
+        enterFilmPhase();
+      }
+    }, 35);
 
-    const toFilmTimer = window.setTimeout(() => {
-      setSplashProgress(1);
-      setIntroPhase((prev) => (prev === 'splash' ? 'film' : prev));
-      kickVideo();
-    }, splashDuration);
+    backstopSplashTimer = window.setTimeout(() => {
+      enterFilmPhase();
+    }, maxSplashWaitMs);
 
-    const toClosingTimer = window.setTimeout(() => {
-      setIntroPhase((prev) => (prev !== 'gone' ? 'closing' : prev));
-    }, totalDuration - 450);
+    const vid = introVideoRef.current;
+    const onReadyEvent = () => {
+      kickVideo(false);
+      checkReadyToTransition();
+    };
+    if (vid) {
+      vid.addEventListener('loadeddata', onReadyEvent);
+      vid.addEventListener('canplay', onReadyEvent);
+      vid.addEventListener('playing', onReadyEvent);
+    }
 
-    const toGoneTimer = window.setTimeout(() => {
-      setIntroPhase('gone');
-    }, totalDuration);
+    const onUserGesture = () => {
+      kickVideo(false);
+    };
+    window.addEventListener('pointerdown', onUserGesture, { passive: true });
+    window.addEventListener('touchstart', onUserGesture, { passive: true });
+    window.addEventListener('keydown', onUserGesture);
 
     return () => {
       window.clearInterval(progressTimer);
-      window.clearTimeout(toFilmTimer);
-      window.clearTimeout(toClosingTimer);
-      window.clearTimeout(toGoneTimer);
+      if (backstopSplashTimer) window.clearTimeout(backstopSplashTimer);
+      if (toClosingTimer) window.clearTimeout(toClosingTimer);
+      if (toGoneTimer) window.clearTimeout(toGoneTimer);
+      if (vid) {
+        vid.removeEventListener('loadeddata', onReadyEvent);
+        vid.removeEventListener('canplay', onReadyEvent);
+        vid.removeEventListener('playing', onReadyEvent);
+      }
+      window.removeEventListener('pointerdown', onUserGesture);
+      window.removeEventListener('touchstart', onUserGesture);
+      window.removeEventListener('keydown', onUserGesture);
     };
-  }, []);
+  }, [introRunId]);
 
   const skipIntro = () => {
+    filmStartedRef.current = true;
     setIntroPhase('closing');
     window.setTimeout(() => {
       setIntroPhase('gone');
     }, 350);
+  };
+
+  const replayIntro = () => {
+    setMenuOpen(false);
+    setIntroRunId((n) => n + 1);
   };
 
   // Application form state
@@ -157,51 +239,72 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen bg-black text-white font-display selection:bg-white/20 selection:text-white">
-      {/* 4-Second Opening Intro Sequence (Splash + Intro Film at the very start) */}
+      {/* 4-Second Opening Intro Sequence (Splash #splash + Intro Film #intro at the very start) */}
       {introPhase !== 'gone' && (
         <div
+          id="intro"
           style={{
             zIndex: 200,
             opacity: introPhase === 'closing' ? 0 : 1,
-            transition: 'opacity 450ms ease',
+            transition: 'opacity 420ms ease',
           }}
           className={`fixed inset-0 bg-black flex items-center justify-center overflow-hidden ${
             introPhase === 'closing' ? 'pointer-events-none' : ''
           }`}
         >
-          {/* Intro Video Layer (4s total window, 2x playback speed) */}
+          {/* Fallback gradient backdrop if video is still decoding first frame */}
+          <div
+            style={{
+              background:
+                'radial-gradient(circle at 50% 46%, #14301a 0%, #060c07 42%, #000000 72%)',
+            }}
+            className="absolute inset-0 pointer-events-none"
+          />
+
+          {/* Intro Film Video Layer (plays at 1.75x-2x speed, unobstructed fullscreen view) */}
           <video
+            id="film"
             ref={introVideoRef}
-            src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260922_195107_ed3f055a-3a13-4a71-b743-e10310454246.mp4"
+            src={`${import.meta.env.BASE_URL}assets/aistudio/intro_film.mp4`}
             muted
             playsInline
             autoPlay
             loop
             preload="auto"
+            disablePictureInPicture
             onLoadedMetadata={(e) => {
-              e.currentTarget.playbackRate = 2.0;
+              e.currentTarget.playbackRate = 1.75;
             }}
             onPlay={(e) => {
-              e.currentTarget.playbackRate = 2.0;
+              e.currentTarget.playbackRate = 1.75;
             }}
-            className="w-full h-full object-cover"
+            className="relative w-full h-full object-cover"
           />
 
-          {/* Subtle vignette and title overlay during film */}
-          <div className="absolute inset-0 bg-gradient-to-t pointer-events-none flex flex-col items-center justify-center text-center px-6">
-            <div className="mb-3">
-              <BrandMark size={56} />
-            </div>
-            <div className="text-2xl sm:text-4xl font-serif tracking-tight text-white mb-1.5">
-              SKY RIFT <em className="not-italic text-white/80">Долголетие</em>
-            </div>
-            <div className="text-[10px] tracking-widest uppercase text-white/60">
-              LONGEVITY MOUNTAIN OASIS · МЕЗМАЙ 750 М
-            </div>
+          {/* Subtle bottom-left caption during film (does not block center of the video) */}
+          <div
+            style={{ zIndex: 215 }}
+            className="absolute left-4 bottom-4 sm:left-6 sm:bottom-6 pointer-events-none flex items-center gap-2.5 liquid-glass rounded-full px-4 py-2"
+          >
+            <BrandMark size={22} />
+            <span className="text-xs font-serif tracking-tight text-white/90">
+              SKY RIFT <em className="not-italic text-white/75">Долголетие</em> · Мезмай 750 м
+            </span>
           </div>
 
-          {/* Initial Splash Screen Layer (first 1s of the 4s opening block) */}
+          {/* Black Veil Layer (.veil) for smooth reveal transition */}
           <div
+            style={{
+              zIndex: 220,
+              opacity: introPhase === 'closing' ? 1 : 0,
+              transition: 'opacity 400ms ease',
+            }}
+            className="absolute inset-0 bg-black pointer-events-none"
+          />
+
+          {/* Initial Splash Screen Layer (#splash — holds until film is ready, ~0.65s) */}
+          <div
+            id="splash"
             style={{
               zIndex: 250,
               opacity: introPhase === 'splash' ? 1 : 0,
@@ -212,13 +315,14 @@ export default function App() {
             }`}
           >
             <div className="flex flex-col items-center gap-3">
-              <BrandMark size={48} />
+              <BrandMark size={52} />
               <div className="font-serif text-3xl sm:text-5xl tracking-tight text-white">
                 SKY RIFT <em className="not-italic">Долголетие</em>
               </div>
             </div>
             <div className="w-64 h-[1px] bg-white/15 overflow-hidden">
               <div
+                id="bar"
                 style={{
                   transform: `scaleX(${splashProgress})`,
                   transformOrigin: 'left center',
@@ -227,33 +331,36 @@ export default function App() {
                 className="w-full h-full bg-white"
               />
             </div>
-            <div className="text-[10px] tracking-widest uppercase text-white/40">
+            <div className="text-[10px] tracking-widest uppercase text-white/45">
               Field Notes 2026 · Мезмай 750 м
             </div>
           </div>
 
-          {/* Skip Button */}
+          {/* Skip Button (button#skip) */}
           <button
+            id="skip"
             onClick={skipIntro}
             style={{ zIndex: 260 }}
-            className="absolute right-4 bottom-4 sm:right-6 sm:bottom-6 liquid-glass-strong rounded-full px-5 py-2.5 text-[11px] tracking-widest uppercase text-white/80 hover:text-white hover:scale-105 transition-transform"
+            className="absolute right-4 bottom-4 sm:right-6 sm:bottom-6 liquid-glass-strong rounded-full px-5 py-2.5 text-[11px] tracking-widest uppercase text-white/85 hover:text-white hover:scale-105 transition-transform"
           >
             Пропустить · 4с
           </button>
         </div>
       )}
 
-      {/* Fixed Full-Screen Video Background at z-0 */}
+      {/* Fixed Full-Screen Video Background at z-0 (deferred during splash so intro film gets 100% bandwidth) */}
       <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none">
-        <video
-          key={currentVideo.url}
-          src={currentVideo.url}
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="w-full h-full object-cover transition-opacity duration-700"
-        />
+        {introPhase !== 'splash' && (
+          <video
+            key={currentVideo.url}
+            src={currentVideo.url}
+            autoPlay
+            loop
+            muted
+            playsInline
+            className="w-full h-full object-cover transition-opacity duration-700"
+          />
+        )}
       </div>
 
       {/* Navigation Drawer Modal */}
@@ -430,6 +537,14 @@ export default function App() {
               </a>
 
               <div className="flex items-center gap-2">
+                <button
+                  onClick={replayIntro}
+                  title="Запустить вступительную анимацию (4 секунды)"
+                  className="liquid-glass rounded-full px-3.5 py-2 text-xs text-white/90 flex items-center gap-1.5 hover:scale-105 transition-transform"
+                >
+                  <Play className="w-3 h-3" />
+                  <span>Интро 4с</span>
+                </button>
                 <button
                   onClick={() => scrollToSection('manifesto')}
                   className="hidden sm:inline-flex liquid-glass rounded-full px-4 py-2 text-xs text-white/80 hover:scale-105 transition-transform"
@@ -1094,6 +1209,7 @@ export default function App() {
                     loop
                     muted
                     playsInline
+                    preload="metadata"
                     className="w-full h-96 sm:h-[480px] lg:h-[540px] object-cover object-center rounded-2xl"
                   />
                   <div className="px-2 pt-3 pb-1 flex items-center justify-between text-xs text-white/70">
