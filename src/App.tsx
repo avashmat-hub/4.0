@@ -77,6 +77,18 @@ export default function App() {
     const splashDuration = 1000; // 1.0s splash bar fill
     const totalDuration = 4000;  // 4.0s total opening block duration
 
+    const kickVideo = () => {
+      const vid = introVideoRef.current;
+      if (vid) {
+        vid.muted = true;
+        vid.defaultMuted = true;
+        vid.playsInline = true;
+        vid.playbackRate = 2.0;
+        vid.play().catch(() => {});
+      }
+    };
+    kickVideo();
+
     const progressTimer = window.setInterval(() => {
       const elapsed = performance.now() - start;
       const p = Math.min(1, elapsed / (splashDuration * 0.85));
@@ -87,11 +99,7 @@ export default function App() {
     const toFilmTimer = window.setTimeout(() => {
       setSplashProgress(1);
       setIntroPhase((prev) => (prev === 'splash' ? 'film' : prev));
-      if (introVideoRef.current) {
-        introVideoRef.current.muted = true;
-        introVideoRef.current.playbackRate = 2.0;
-        introVideoRef.current.play().catch(() => {});
-      }
+      kickVideo();
     }, splashDuration);
 
     const toClosingTimer = window.setTimeout(() => {
@@ -152,8 +160,13 @@ export default function App() {
       {/* 4-Second Opening Intro Sequence (Splash + Intro Film at the very start) */}
       {introPhase !== 'gone' && (
         <div
-          className={`fixed inset-0 z-[200] bg-black flex items-center justify-center overflow-hidden transition-opacity duration-500 ${
-            introPhase === 'closing' ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          style={{
+            zIndex: 200,
+            opacity: introPhase === 'closing' ? 0 : 1,
+            transition: 'opacity 450ms ease',
+          }}
+          className={`fixed inset-0 bg-black flex items-center justify-center overflow-hidden ${
+            introPhase === 'closing' ? 'pointer-events-none' : ''
           }`}
         >
           {/* Intro Video Layer (4s total window, 2x playback speed) */}
@@ -163,7 +176,11 @@ export default function App() {
             muted
             playsInline
             autoPlay
+            loop
             preload="auto"
+            onLoadedMetadata={(e) => {
+              e.currentTarget.playbackRate = 2.0;
+            }}
             onPlay={(e) => {
               e.currentTarget.playbackRate = 2.0;
             }}
@@ -171,37 +188,46 @@ export default function App() {
           />
 
           {/* Subtle vignette and title overlay during film */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-black/60 pointer-events-none flex flex-col items-center justify-center text-center px-6">
+          <div className="absolute inset-0 bg-gradient-to-t pointer-events-none flex flex-col items-center justify-center text-center px-6">
             <div className="mb-3">
               <BrandMark size={56} />
             </div>
-            <div className="text-2xl sm:text-4xl font-serif tracking-tight text-white/95 mb-1.5">
-              SKY RIFT <em className="not-italic font-normal text-white/80">Долголетие</em>
+            <div className="text-2xl sm:text-4xl font-serif tracking-tight text-white mb-1.5">
+              SKY RIFT <em className="not-italic text-white/80">Долголетие</em>
             </div>
-            <div className="text-[10px] tracking-[0.26em] uppercase text-white/55">
+            <div className="text-[10px] tracking-widest uppercase text-white/60">
               LONGEVITY MOUNTAIN OASIS · МЕЗМАЙ 750 М
             </div>
           </div>
 
           {/* Initial Splash Screen Layer (first 1s of the 4s opening block) */}
           <div
-            className={`absolute inset-0 z-[250] bg-black flex flex-col items-center justify-center gap-6 transition-opacity duration-500 ${
-              introPhase === 'splash' ? 'opacity-100' : 'opacity-0 pointer-events-none'
+            style={{
+              zIndex: 250,
+              opacity: introPhase === 'splash' ? 1 : 0,
+              transition: 'opacity 450ms ease',
+            }}
+            className={`absolute inset-0 bg-black flex flex-col items-center justify-center gap-6 ${
+              introPhase === 'splash' ? '' : 'pointer-events-none'
             }`}
           >
             <div className="flex flex-col items-center gap-3">
               <BrandMark size={48} />
-              <div className="font-serif text-3xl sm:text-5xl tracking-tight text-[#f4f2ef]">
-                SKY RIFT <em className="not-italic font-normal">Долголетие</em>
+              <div className="font-serif text-3xl sm:text-5xl tracking-tight text-white">
+                SKY RIFT <em className="not-italic">Долголетие</em>
               </div>
             </div>
-            <div className="w-40 sm:w-52 h-[1px] bg-white/15 overflow-hidden">
+            <div className="w-64 h-[1px] bg-white/15 overflow-hidden">
               <div
-                className="h-full bg-[#f4f2ef] origin-left transition-transform duration-300 ease-out"
-                style={{ transform: `scaleX(${splashProgress})` }}
+                style={{
+                  transform: `scaleX(${splashProgress})`,
+                  transformOrigin: 'left center',
+                  transition: 'transform 220ms ease-out',
+                }}
+                className="w-full h-full bg-white"
               />
             </div>
-            <div className="text-[10px] tracking-[0.26em] uppercase text-white/40">
+            <div className="text-[10px] tracking-widest uppercase text-white/40">
               Field Notes 2026 · Мезмай 750 м
             </div>
           </div>
@@ -209,7 +235,8 @@ export default function App() {
           {/* Skip Button */}
           <button
             onClick={skipIntro}
-            className="absolute right-6 bottom-6 z-[260] text-[11px] tracking-[0.18em] uppercase text-white/70 hover:text-white min-h-[44px] px-5 py-2.5 border border-white/25 hover:border-white/70 rounded-full backdrop-blur-md transition-colors"
+            style={{ zIndex: 260 }}
+            className="absolute right-4 bottom-4 sm:right-6 sm:bottom-6 liquid-glass-strong rounded-full px-5 py-2.5 text-[11px] tracking-widest uppercase text-white/80 hover:text-white hover:scale-105 transition-transform"
           >
             Пропустить · 4с
           </button>
