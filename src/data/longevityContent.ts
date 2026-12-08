@@ -45,7 +45,9 @@ export const VIDEO_SOURCES: VideoSource[] = [
 ];
 
 export const GALLERY_PHOTOS = {
-  canyonRiver: `${import.meta.env.BASE_URL}assets/aistudio/photo_1_2026-12-07_05-46-56_ab1f4373.jpg`,
+  canyonRiver: `${import.meta.env.BASE_URL}assets/aistudio/photo_1_2026-12-07_05-46-13_6ec6c908.jpg`,
+  locationCanyonVideo: `${import.meta.env.BASE_URL}assets/aistudio/IMG_9556_6473af00.MP4`,
+  roundWindowLounge: `${import.meta.env.BASE_URL}assets/aistudio/photo_1_2026-12-07_05-46-56_ab1f4373.jpg`,
   terraceCommunity: `${import.meta.env.BASE_URL}assets/aistudio/photo_2_2026-12-07_05-46-56_8b03d7d5.jpg`,
   villaInteriorLiving: `${import.meta.env.BASE_URL}assets/aistudio/photo_3_2026-12-07_05-46-56_289ec999.jpg`,
   villaInteriorDining: `${import.meta.env.BASE_URL}assets/aistudio/photo_4_2026-12-07_05-46-56_f9712ede.jpg`,

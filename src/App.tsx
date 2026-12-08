@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Sparkles,
   Download,
@@ -67,6 +67,56 @@ export default function App() {
   const [lightboxImage, setLightboxImage] = useState<{ src: string; title: string } | null>(null);
   const [activeTypology, setActiveTypology] = useState(RESIDENCE_TYPOLOGIES[0].id);
 
+  // 4-second Opening Intro Block (Splash + Intro Film)
+  const [introPhase, setIntroPhase] = useState<'splash' | 'film' | 'closing' | 'gone'>('splash');
+  const [splashProgress, setSplashProgress] = useState(0);
+  const introVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const start = performance.now();
+    const splashDuration = 1000; // 1.0s splash bar fill
+    const totalDuration = 4000;  // 4.0s total opening block duration
+
+    const progressTimer = window.setInterval(() => {
+      const elapsed = performance.now() - start;
+      const p = Math.min(1, elapsed / (splashDuration * 0.85));
+      setSplashProgress(p);
+      if (p >= 1) window.clearInterval(progressTimer);
+    }, 40);
+
+    const toFilmTimer = window.setTimeout(() => {
+      setSplashProgress(1);
+      setIntroPhase((prev) => (prev === 'splash' ? 'film' : prev));
+      if (introVideoRef.current) {
+        introVideoRef.current.muted = true;
+        introVideoRef.current.playbackRate = 2.0;
+        introVideoRef.current.play().catch(() => {});
+      }
+    }, splashDuration);
+
+    const toClosingTimer = window.setTimeout(() => {
+      setIntroPhase((prev) => (prev !== 'gone' ? 'closing' : prev));
+    }, totalDuration - 450);
+
+    const toGoneTimer = window.setTimeout(() => {
+      setIntroPhase('gone');
+    }, totalDuration);
+
+    return () => {
+      window.clearInterval(progressTimer);
+      window.clearTimeout(toFilmTimer);
+      window.clearTimeout(toClosingTimer);
+      window.clearTimeout(toGoneTimer);
+    };
+  }, []);
+
+  const skipIntro = () => {
+    setIntroPhase('closing');
+    window.setTimeout(() => {
+      setIntroPhase('gone');
+    }, 350);
+  };
+
   // Application form state
   const [applicantName, setApplicantName] = useState('');
   const [participationFormat, setParticipationFormat] = useState(
@@ -99,6 +149,73 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen bg-black text-white font-display selection:bg-white/20 selection:text-white">
+      {/* 4-Second Opening Intro Sequence (Splash + Intro Film at the very start) */}
+      {introPhase !== 'gone' && (
+        <div
+          className={`fixed inset-0 z-[200] bg-black flex items-center justify-center overflow-hidden transition-opacity duration-500 ${
+            introPhase === 'closing' ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          }`}
+        >
+          {/* Intro Video Layer (4s total window, 2x playback speed) */}
+          <video
+            ref={introVideoRef}
+            src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260922_195107_ed3f055a-3a13-4a71-b743-e10310454246.mp4"
+            muted
+            playsInline
+            autoPlay
+            preload="auto"
+            onPlay={(e) => {
+              e.currentTarget.playbackRate = 2.0;
+            }}
+            className="w-full h-full object-cover"
+          />
+
+          {/* Subtle vignette and title overlay during film */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-black/60 pointer-events-none flex flex-col items-center justify-center text-center px-6">
+            <div className="mb-3">
+              <BrandMark size={56} />
+            </div>
+            <div className="text-2xl sm:text-4xl font-serif tracking-tight text-white/95 mb-1.5">
+              SKY RIFT <em className="not-italic font-normal text-white/80">Долголетие</em>
+            </div>
+            <div className="text-[10px] tracking-[0.26em] uppercase text-white/55">
+              LONGEVITY MOUNTAIN OASIS · МЕЗМАЙ 750 М
+            </div>
+          </div>
+
+          {/* Initial Splash Screen Layer (first 1s of the 4s opening block) */}
+          <div
+            className={`absolute inset-0 z-[250] bg-black flex flex-col items-center justify-center gap-6 transition-opacity duration-500 ${
+              introPhase === 'splash' ? 'opacity-100' : 'opacity-0 pointer-events-none'
+            }`}
+          >
+            <div className="flex flex-col items-center gap-3">
+              <BrandMark size={48} />
+              <div className="font-serif text-3xl sm:text-5xl tracking-tight text-[#f4f2ef]">
+                SKY RIFT <em className="not-italic font-normal">Долголетие</em>
+              </div>
+            </div>
+            <div className="w-40 sm:w-52 h-[1px] bg-white/15 overflow-hidden">
+              <div
+                className="h-full bg-[#f4f2ef] origin-left transition-transform duration-300 ease-out"
+                style={{ transform: `scaleX(${splashProgress})` }}
+              />
+            </div>
+            <div className="text-[10px] tracking-[0.26em] uppercase text-white/40">
+              Field Notes 2026 · Мезмай 750 м
+            </div>
+          </div>
+
+          {/* Skip Button */}
+          <button
+            onClick={skipIntro}
+            className="absolute right-6 bottom-6 z-[260] text-[11px] tracking-[0.18em] uppercase text-white/70 hover:text-white min-h-[44px] px-5 py-2.5 border border-white/25 hover:border-white/70 rounded-full backdrop-blur-md transition-colors"
+          >
+            Пропустить · 4с
+          </button>
+        </div>
+      )}
+
       {/* Fixed Full-Screen Video Background at z-0 */}
       <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none">
         <video
@@ -239,12 +356,24 @@ export default function App() {
               </button>
             </div>
             <div className="rounded-2xl overflow-hidden max-h-[78vh] flex items-center justify-center bg-black/50">
-              <img
-                src={lightboxImage.src}
-                alt={lightboxImage.title}
-                referrerPolicy="no-referrer"
-                className="w-full h-full max-h-[75vh] object-contain"
-              />
+              {/\.mp4$/i.test(lightboxImage.src) ? (
+                <video
+                  src={lightboxImage.src}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  controls
+                  className="w-full h-full max-h-[75vh] object-contain"
+                />
+              ) : (
+                <img
+                  src={lightboxImage.src}
+                  alt={lightboxImage.title}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full max-h-[75vh] object-contain"
+                />
+              )}
             </div>
           </div>
         </div>
@@ -388,10 +517,10 @@ export default function App() {
           </div>
         </div>
 
-        {/* RIGHT PANEL: w-[48%] (hidden on mobile lg:flex) */}
-        <div className="hidden lg:flex w-[48%] min-h-screen flex-col justify-between p-10">
+        {/* RIGHT PANEL: w-full lg:w-[48%] (responsive on all screens) */}
+        <div className="flex w-full lg:w-[48%] min-h-screen flex-col justify-between p-4 sm:p-8 lg:p-10 gap-6">
           {/* Top Bar */}
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             {/* Social Icons & Navigation Pill */}
             <div className="liquid-glass rounded-full px-4 py-2 flex items-center gap-4">
               <a
@@ -456,45 +585,15 @@ export default function App() {
             </div>
           </div>
 
-          {/* Community Card + Live Video Scene Switcher */}
-          <div className="my-auto flex flex-col items-end gap-4">
-            <div className="liquid-glass rounded-3xl p-5 w-64 text-left hover:scale-105 transition-transform">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] uppercase tracking-widest text-white/50">
-                  Экосистема Мезмай
-                </span>
-                <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
-                  <Sparkles className="w-4 h-4 text-white" />
-                </span>
-              </div>
-              <h3 className="text-base font-medium text-white mb-1">
-                Войти в нашу экосистему
-              </h3>
-              <p className="text-xs text-white/60 leading-relaxed mb-3">
-                50–100 человек первой очереди по «числу Данбара». Полная автономия, $0 кредитов и
-                неделимый фонд ЗПК.
-              </p>
-              <button
-                onClick={() =>
-                  setActiveVideoIndex((prev) => (prev + 1) % VIDEO_SOURCES.length)
-                }
-                className="w-full liquid-glass rounded-full px-3 py-1.5 text-[11px] text-white/80 flex items-center justify-between hover:text-white"
-              >
-                <span className="truncate">Камера: {currentVideo.label}</span>
-                <Play className="w-3 h-3 shrink-0 ml-1" />
-              </button>
-            </div>
-          </div>
-
           {/* Bottom Feature Section (mt-auto): Outer liquid-glass container with rounded-[2.5rem] */}
-          <div className="mt-auto liquid-glass rounded-[2.5rem] p-5 flex flex-col gap-4">
+          <div className="mt-auto liquid-glass rounded-[2.5rem] p-4 sm:p-5 flex flex-col gap-4">
             {/* Two side-by-side cards: "Processing" (Wand2) and "Growth Archive" (BookOpen) */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <button
                 onClick={() => scrollToSection('biomarkers')}
-                className="liquid-glass rounded-3xl p-5 text-left hover:scale-105 transition-transform"
+                className="liquid-glass rounded-3xl p-4 sm:p-5 text-left hover:scale-105 transition-transform"
               >
-                <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center mb-3">
+                <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center mb-2.5">
                   <Wand2 className="w-4 h-4 text-white" />
                 </div>
                 <h3 className="text-sm font-medium text-white mb-1">
@@ -508,9 +607,9 @@ export default function App() {
 
               <button
                 onClick={() => scrollToSection('hydro')}
-                className="liquid-glass rounded-3xl p-5 text-left hover:scale-105 transition-transform"
+                className="liquid-glass rounded-3xl p-4 sm:p-5 text-left hover:scale-105 transition-transform"
               >
-                <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center mb-3">
+                <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center mb-2.5">
                   <BookOpen className="w-4 h-4 text-white" />
                 </div>
                 <h3 className="text-sm font-medium text-white mb-1">
@@ -523,37 +622,29 @@ export default function App() {
               </button>
             </div>
 
-            {/* Bottom card: thumbnail (96x64), title + description, and "+" button */}
-            <div
-              onClick={() => scrollToSection('architecture')}
-              className="liquid-glass rounded-3xl p-4 flex items-center justify-between gap-4 cursor-pointer hover:scale-105 transition-transform"
-            >
-              <div className="flex items-center gap-4">
-                <img
-                  src={GALLERY_PHOTOS.canyonRiver}
-                  alt="Биоклиматическая архитектура над каньоном реки Курджипс"
-                  referrerPolicy="no-referrer"
-                  className="w-24 h-16 rounded-2xl object-cover shrink-0"
-                />
+            {/* Bottom card: live camera switcher & ecosystem summary */}
+            <div className="liquid-glass rounded-3xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-4 h-4 text-white" />
+                </span>
                 <div>
-                  <h4 className="text-sm font-medium text-white">
-                    Биофильное скульптурирование и Nudge-архитектура
+                  <h4 className="text-xs sm:text-sm font-medium text-white">
+                    Экосистема Мезмай · 50–100 жителей по «числу Данбара»
                   </h4>
-                  <p className="text-xs text-white/60 leading-relaxed">
-                    14 Cascade Villas, 20 Valley Studios, 6 Sky Capsules и скальный велнес-центр
-                    над ущельем.
+                  <p className="text-[11px] sm:text-xs text-white/60">
+                    Камера фона: {currentVideo.label} — {currentVideo.subtitle}
                   </p>
                 </div>
               </div>
               <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  scrollToSection('architecture');
-                }}
-                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white shrink-0 hover:scale-105 transition-transform"
-                aria-label="Подробнее об архитектуре"
+                onClick={() =>
+                  setActiveVideoIndex((prev) => (prev + 1) % VIDEO_SOURCES.length)
+                }
+                className="liquid-glass-strong rounded-full px-3.5 py-1.5 text-xs text-white flex items-center gap-1.5 hover:scale-105 transition-transform"
               >
-                <Plus className="w-4 h-4" />
+                <span>Сменить камеру</span>
+                <Play className="w-3 h-3" />
               </button>
             </div>
           </div>
@@ -561,10 +652,95 @@ export default function App() {
       </section>
 
       {/* ===================================================================== */}
-      {/* HERO KPI BAR & VIDEO ATMOSPHERE SWITCHER                              */}
+      {/* FLAGSHIP MASTERPLAN PANORAMA & HERO KPI BAR                           */}
       {/* ===================================================================== */}
       <section className="relative z-10 px-4 sm:px-8 lg:px-12 pt-6 pb-16">
         <div className="max-w-7xl mx-auto">
+          {/* Full-Scale Flagship Masterplan Photo Showcase */}
+          <div className="liquid-glass-strong rounded-[2.5rem] p-4 sm:p-6 lg:p-8 mb-8">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5 px-2">
+              <div>
+                <span className="text-xs uppercase tracking-widest text-white/50 block mb-1.5">
+                  ГЕНЕРАЛЬНАЯ АРХИТЕКТУРНАЯ ДОМИНАНТА · КАНЬОН РЕКИ КУРДЖИПС (600–770 М)
+                </span>
+                <h2 className="text-2xl sm:text-4xl font-medium tracking-tight text-white">
+                  Панорама биофильного оазиса{' '}
+                  <em className="font-serif italic text-white/85">SKY RIFT Долголетие</em>
+                </h2>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  onClick={() =>
+                    setLightboxImage({
+                      src: GALLERY_PHOTOS.canyonRiver,
+                      title:
+                        'SKY RIFT Долголетие — Генеральная панорама каскадных резиденций в каньоне реки Курджипс (750 м)',
+                    })
+                  }
+                  className="liquid-glass-strong rounded-full px-5 py-2.5 text-xs font-medium text-white flex items-center gap-2 hover:scale-105 transition-transform"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Смотреть в полном разрешении</span>
+                </button>
+              </div>
+            </div>
+
+            <div
+              onClick={() =>
+                setLightboxImage({
+                  src: GALLERY_PHOTOS.canyonRiver,
+                  title:
+                    'SKY RIFT Долголетие — Генеральная панорама каскадных резиденций в каньоне реки Курджипс (750 м)',
+                })
+              }
+              className="relative rounded-3xl overflow-hidden cursor-pointer group bg-black/40"
+            >
+              <img
+                src={GALLERY_PHOTOS.canyonRiver}
+                alt="Генеральная панорама биофильного кластера SKY RIFT Долголетие в каньоне реки Курджипс"
+                referrerPolicy="no-referrer"
+                className="w-full h-[460px] sm:h-[640px] lg:h-[820px] xl:h-[900px] object-cover object-center group-hover:scale-[1.02] transition-transform duration-700"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/25 pointer-events-none" />
+
+              {/* Overlay Architectural Sector Badges at Bottom */}
+              <div className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="liquid-glass-strong rounded-2xl p-3.5">
+                  <div className="text-[10px] uppercase tracking-widest text-white/60 mb-0.5">
+                    ВЕРХНИЙ ЯРУС · 730–770 М
+                  </div>
+                  <div className="text-xs sm:text-sm font-medium text-white">
+                    Консольные террасы и скальный велнес-центр
+                  </div>
+                </div>
+                <div className="liquid-glass-strong rounded-2xl p-3.5">
+                  <div className="text-[10px] uppercase tracking-widest text-white/60 mb-0.5">
+                    СРЕДНИЙ ЯРУС · 620–670 М
+                  </div>
+                  <div className="text-xs sm:text-sm font-medium text-white">
+                    14 Cascade Villas и 20 Valley Studios с зелёными крышами
+                  </div>
+                </div>
+                <div className="liquid-glass-strong rounded-2xl p-3.5">
+                  <div className="text-[10px] uppercase tracking-widest text-white/60 mb-0.5">
+                    МОСТОВОЙ СТВОР · 600–650 М
+                  </div>
+                  <div className="text-xs sm:text-sm font-medium text-white">
+                    Арочные пешеходные переходы и 6 модулей Sky Capsule
+                  </div>
+                </div>
+                <div className="liquid-glass-strong rounded-2xl p-3.5">
+                  <div className="text-[10px] uppercase tracking-widest text-white/60 mb-0.5">
+                    УРЕЗ ВОДЫ · ЭФФЕКТ ЛЕНАРДА
+                  </div>
+                  <div className="text-xs sm:text-sm font-medium text-white">
+                    Набережная р. Курджипс, термальный каскад и микро-ГЭС
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           {/* Interactive Video Switcher Strip */}
           <div className="liquid-glass-strong rounded-3xl p-4 sm:p-6 mb-8">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
@@ -879,17 +1055,19 @@ export default function App() {
                 <div
                   onClick={() =>
                     setLightboxImage({
-                      src: GALLERY_PHOTOS.canyonRiver,
+                      src: GALLERY_PHOTOS.locationCanyonVideo,
                       title: 'Каньон реки Курджипс и биофильные террасы кластера Мезмай (750 м)',
                     })
                   }
                   className="liquid-glass rounded-3xl p-3 cursor-pointer hover:scale-105 transition-transform"
                 >
-                  <img
-                    src={GALLERY_PHOTOS.canyonRiver}
-                    alt="Каньон реки Курджипс и террасные резиденции Мезмай"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-72 object-cover rounded-2xl"
+                  <video
+                    src={GALLERY_PHOTOS.locationCanyonVideo}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    className="w-full h-96 sm:h-[480px] lg:h-[540px] object-cover object-center rounded-2xl"
                   />
                   <div className="px-2 pt-3 pb-1 flex items-center justify-between text-xs text-white/70">
                     <span>Каньон реки Курджипс · Террасы 620–770 м</span>
@@ -1145,7 +1323,7 @@ export default function App() {
                             src={typology.image}
                             alt={typology.name}
                             referrerPolicy="no-referrer"
-                            className="w-full h-56 object-cover rounded-xl"
+                            className="w-full h-80 sm:h-96 lg:h-[420px] object-cover object-center rounded-xl"
                           />
                         </div>
                         <div
@@ -2542,12 +2720,13 @@ export default function App() {
               </h2>
             </div>
 
-            {/* Photo Gallery Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mb-12">
+            {/* Photo Gallery Grid — Main Canyon Photo Featured Large */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-12">
               {[
                 {
                   src: GALLERY_PHOTOS.canyonRiver,
-                  title: 'Каньон реки Курджипс и биофильные террасы',
+                  title: 'Главная панорама: Каньон реки Курджипс и биофильные террасы (750 м)',
+                  featured: true,
                 },
                 {
                   src: GALLERY_PHOTOS.cantileverWellness,
@@ -2567,7 +2746,11 @@ export default function App() {
                 },
                 {
                   src: GALLERY_PHOTOS.villaInteriorDining,
-                  title: 'Органическая столовая зона с круглым окном на пихтовый лес',
+                  title: 'Органическая столовая зона с панорамой на пихтовый лес',
+                },
+                {
+                  src: GALLERY_PHOTOS.roundWindowLounge,
+                  title: 'Камерный лаунж с круглым панорамным окном на реликтовый лес',
                 },
                 {
                   src: GALLERY_PHOTOS.vaultedFireplaceHall,
@@ -2580,17 +2763,22 @@ export default function App() {
               ].map((img) => (
                 <div
                   key={img.src}
-                  onClick={() => setLightboxImage(img)}
-                  className="liquid-glass rounded-2xl p-2 cursor-pointer hover:scale-105 transition-transform group"
+                  onClick={() => setLightboxImage({ src: img.src, title: img.title })}
+                  className={`${
+                    img.featured ? 'sm:col-span-2 lg:col-span-2 lg:row-span-2' : ''
+                  } liquid-glass rounded-3xl p-2.5 cursor-pointer hover:scale-[1.02] transition-transform group flex flex-col justify-between`}
                 >
                   <img
                     src={img.src}
                     alt={img.title}
                     referrerPolicy="no-referrer"
-                    className="w-full h-44 object-cover rounded-xl group-hover:brightness-110 transition-all"
+                    className={`w-full ${
+                      img.featured ? 'h-80 sm:h-[420px] lg:h-[460px]' : 'h-52 sm:h-56'
+                    } object-cover object-center rounded-2xl group-hover:brightness-110 transition-all`}
                   />
-                  <div className="px-1.5 pt-2 pb-1 text-[11px] text-white/75 truncate">
-                    {img.title}
+                  <div className="px-2 pt-2.5 pb-1 flex items-center justify-between gap-2 text-xs text-white/80">
+                    <span className="truncate font-medium">{img.title}</span>
+                    <span className="text-[11px] text-white/50 shrink-0">Увеличить</span>
                   </div>
                 </div>
               ))}
