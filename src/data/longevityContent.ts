@@ -10,7 +10,7 @@ export const VIDEO_SOURCES: VideoSource[] = [
     id: 'liquid-bloom',
     label: 'Анимация планеты (Оригинал)',
     subtitle: 'Цветной поток Liquid Glass',
-    url: `${import.meta.env.BASE_URL}assets/aistudio/liquid_bloom.mp4`,
+    url: 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260315_073750_51473149-4350-4920-ae24-c8214286f323.mp4',
   },
   {
     id: 'canyon-sunset',

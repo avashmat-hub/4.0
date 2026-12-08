@@ -265,7 +265,7 @@ export default function App() {
           <video
             id="film"
             ref={introVideoRef}
-            src={`${import.meta.env.BASE_URL}assets/aistudio/intro_film.mp4`}
+            src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260922_195107_ed3f055a-3a13-4a71-b743-e10310454246.mp4"
             muted
             playsInline
             autoPlay

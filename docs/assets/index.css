@@ -1905,6 +1905,14 @@
     gap: calc(var(--spacing) * 1.5);
   }
 
+  .text-white\/45 {
+    color: rgba(255, 255, 255, 0.45);
+  }
+
+  .text-white\/85 {
+    color: rgba(255, 255, 255, 0.85);
+  }
+
   @media (hover: hover) {
     .hover\:scale-\[1\.02\]:hover {
       scale: 1.02;
